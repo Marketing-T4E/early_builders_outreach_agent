@@ -13,8 +13,15 @@ if (!PORT) {
   process.exit(1);
 }
 
-// SIN LOGIN hasta nuevo aviso (fase de QA): ver lib/auth.js para restaurar el inicio de sesión con Microsoft.
-console.warn('AVISO: el servicio está SIN LOGIN (fase de QA): cualquiera con el enlace entra.');
+// Login con Microsoft como en latam_growth: se activa solo cuando existen las cuatro variables AZURE_*.
+// Diagnóstico solo por nombre de variable, nunca con su valor.
+const missingAuth = auth.missingAuthSettings();
+if (auth.authMode() === 'microsoft') {
+  console.log('Acceso: inicio de sesión con Microsoft (Entra ID, solo cuentas del tenant de think4ever).');
+  if (missingAuth.length) console.warn(`Acceso: falta ${missingAuth.join(', ')} (las sesiones terminan en cada reinicio).`);
+} else {
+  console.warn(`AVISO: el servicio está SIN LOGIN (fase de QA): cualquiera con el enlace entra. Para activar el login con Microsoft faltan: ${missingAuth.join(', ')}.`);
+}
 
 // Diagnóstico seguro al arrancar: solo nombres de variables, nunca sus valores.
 const OPTIONAL = {
@@ -48,7 +55,7 @@ app.use(express.json({ limit: '64kb' }));
 
 app.get(['/health', '/api/health'], (req, res) => res.json({ status: 'ok' }));
 
-auth.mount(app); // sin login por ahora: asigna el usuario de QA a cada petición
+auth.mount(app); // de aquí en adelante todo pide sesión (o, sin login, va a nombre del usuario de QA)
 app.use(require('./routes/api'));
 app.use(express.static(path.join(__dirname, 'public'), {
   redirect: false,
@@ -67,7 +74,7 @@ app.use((err, req, res, next) => {
     console.warn('Sin base de datos: la cola y la corrida diaria no funcionan (solo pruebas locales).');
   }
   app.listen(PORT, () => {
-    console.log(`Agente de escucha en el puerto ${PORT} (sin login)`);
+    console.log(`Agente de escucha en el puerto ${PORT} (${auth.authMode() === 'microsoft' ? 'login con Microsoft' : 'SIN LOGIN'})`);
     if (hasDb()) startScheduler();
   });
 })().catch((e) => {

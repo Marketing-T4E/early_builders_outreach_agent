@@ -73,13 +73,22 @@ Las variables están en `.env.example`, con los mismos nombres que el tablero do
 
 ### Acceso
 
-**Sin login por ahora (fase de QA, desde 2026-11-10).** El inicio de sesión con Microsoft y sus variables se quitaron hasta nuevo aviso, mientras el equipo responsable entrega la app de OAuth.
+Inicio de sesión con Microsoft (Entra ID), igual que el tablero LATAM Growth (`latam_growth/lib/msauth.js`): solo cuentas del tenant de think4ever con correo `@think4ever.com`; las cuentas invitadas y de otras organizaciones se rechazan. Flujo de código con PKCE, sesión en MySQL (tabla `sessions`) y usuarios en la tabla `users` (para desactivar a alguien: `UPDATE users SET status='disabled' WHERE email=...`).
 
-- Cualquiera con el enlace entra. Todas las acciones quedan a nombre de `qa@think4ever.com`, y la interfaz muestra "Sin login (QA)".
-- Como hay un solo usuario, la regla "quien edita no aprueba" viene apagada (`REQUIRE_DISTINCT_APPROVER`, por defecto 0).
-- Esto va en contra de la regla de T4E de que toda herramienta interna pide autenticación. No compartas el enlace fuera del equipo.
-- **Para restaurar el login:** recupera del commit `4ff4141` `lib/auth.js`, `server.js`, `public/login.html` y las dependencias de `package.json`, y vuelve a poner `REQUIRE_DISTINCT_APPROVER` en 1 por defecto.
-- **Diagnóstico al arrancar:** el registro muestra qué variables faltan, solo por nombre y nunca con su valor. Si a GitHub le falta el token, se omiten y la corrida sigue con las demás.
+**Se activa solo** cuando el servicio tiene las cuatro variables. Mientras falte alguna, el servicio sigue **sin login** (fase de QA): cualquiera con el enlace entra, todo queda a nombre de `qa@think4ever.com` y la interfaz muestra "Sin login (QA)". Eso va en contra de la regla de T4E de que toda herramienta interna pide autenticación, así que no compartas el enlace fuera del equipo.
+
+| Variable | Para qué |
+|---|---|
+| `AZURE_TENANT_ID` | ID del directorio (tenant) de think4ever en Entra |
+| `AZURE_CLIENT_ID` | ID de la aplicación registrada en Entra |
+| `AZURE_CLIENT_SECRET` | Secreto de cliente de esa aplicación (secreta; vence, hay que renovarla) |
+| `AUTH_REDIRECT_URI` | URL pública completa de `.../auth/microsoft/callback` de **este** servicio. Debe estar registrada como URI de redirección (plataforma Web) en la app de Entra |
+| `SESSION_SECRET` | Secreta. Cadena larga aleatoria; sin ella las sesiones terminan en cada reinicio |
+| `ALLOWED_EMAIL_DOMAIN`, `SESSION_HOURS` | Opcionales [`think4ever.com`, 10 horas] |
+
+- **App de Entra:** puede ser la misma del tablero LATAM Growth si se le agrega la URI de redirección de este servicio, o una app propia. Con la misma app, `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` y `AZURE_CLIENT_SECRET` son los del tablero; `AUTH_REDIRECT_URI` y `SESSION_SECRET` son propias de este servicio.
+- Con login, la regla "quien edita no aprueba" se enciende por defecto (`REQUIRE_DISTINCT_APPROVER`, 1); sin login va apagada, porque hay un solo usuario.
+- **Diagnóstico al arrancar:** el registro dice si el acceso es con Microsoft o sin login, y qué variables faltan, solo por nombre y nunca con su valor. Si a GitHub le falta el token, se omite y la corrida sigue con las demás fuentes.
 
 ## Configuración editable sin tocar código
 
@@ -113,7 +122,7 @@ Usa el mismo sistema de diseño del tablero LATAM Growth (`latam_growth/public/c
 ## Pendientes
 
 - **Fuentes:** confirmar con Research los sitios y etiquetas de Stack Exchange, las consultas de Bluesky, los foros Discourse y las etiquetas de DEV.to de `config/sources.json`.
-- **Credenciales:** token de GitHub, clave opcional de Stack Exchange, cuenta y contraseña de app de Bluesky, clave de Anthropic y app de OAuth de Microsoft para volver a pedir login.
+- **Credenciales:** token de GitHub, clave opcional de Stack Exchange, cuenta y contraseña de app de Bluesky, clave de Anthropic, y las variables de Microsoft (`AZURE_*`, `AUTH_REDIRECT_URI`, `SESSION_SECRET`) en el servicio para activar el login.
 - **Dirección:** respuesta oficial sobre dónde quedan el código y los datos del usuario.
 - **Equipo web:** `stackexchange`, `github`, `bluesky`, `discourse` y `devto` como `utm_source` en el Diccionario.
 - **Publicidad:** fecha en que se pasa a fase con enlaces (`LINKS_ENABLED=1`).

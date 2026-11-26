@@ -4,7 +4,24 @@ const assert = require('node:assert/strict');
 const stackexchange = require('../lib/sources/stackexchange');
 const hn = require('../lib/sources/hn');
 const github = require('../lib/sources/github');
-const { requireAuth, authMode, QA_USER } = require('../lib/auth');
+const { requireAuth, authMode, QA_USER, missingAuthSettings, publicPrefix, toRoot, checkClaims } = require('../lib/auth');
+const { settings } = require('../lib/settings');
+
+const AUTH_KEYS = ['AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET', 'AUTH_REDIRECT_URI', 'SESSION_SECRET', 'BASE_PATH'];
+function withEnv(vars, fn) {
+  const saved = Object.fromEntries(AUTH_KEYS.map((k) => [k, process.env[k]]));
+  try {
+    for (const k of AUTH_KEYS) delete process.env[k];
+    Object.assign(process.env, vars);
+    fn();
+  } finally {
+    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+}
+const MS = {
+  AZURE_TENANT_ID: '11111111-2222-3333-4444-555555555555', AZURE_CLIENT_ID: 'c', AZURE_CLIENT_SECRET: 's',
+  AUTH_REDIRECT_URI: 'https://host.example/project-abc/312/auth/microsoft/callback',
+};
 const { statements } = require('../db/migrate');
 const { buildReport } = require('../lib/report');
 const { clampResult } = require('../lib/drafter');
@@ -45,15 +62,59 @@ test('búsqueda de GitHub con fecha y repos', () => {
   assert.deepEqual(s, ['mcp context created:>=2026-11-08 repo:a/b']);
 });
 
-test('acceso: sin login (QA) cada petición queda a nombre del usuario de QA', () => {
+const call = (path, session = null) => {
+  const req = { path, session }, out = {};
+  const res = { status(c) { out.status = c; return this; }, json(b) { out.body = b; return this; }, redirect(u) { out.redirect = u; } };
+  requireAuth(req, res, () => { out.next = true; });
+  return { req, out };
+};
+
+test('acceso: sin las variables AZURE_* no hay login (QA) y todo va a nombre del usuario de QA', () => withEnv({}, () => {
   assert.equal(authMode(), 'open');
-  const req = { path: '/api/queue' };
-  let passed = false;
-  requireAuth(req, {}, () => { passed = true; });
-  assert.equal(passed, true);
+  assert.deepEqual(missingAuthSettings(), ['AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET', 'AUTH_REDIRECT_URI']);
+  const { req, out } = call('/api/queue');
+  assert.equal(out.next, true);
   assert.deepEqual(req.user, { email: 'qa@think4ever.com', name: 'QA (sin login)' });
   req.user.email = 'otro';
   assert.equal(QA_USER.email, 'qa@think4ever.com');
+  assert.equal(settings(process.env).requireDistinctApprover, false);
+}));
+
+test('acceso: con las cuatro variables AZURE_* se activa el login con Microsoft, como en latam_growth', () => withEnv(MS, () => {
+  assert.equal(authMode(), 'microsoft');
+  assert.deepEqual(missingAuthSettings(), ['SESSION_SECRET']);
+  assert.equal(call('/api/queue').out.status, 401);
+  assert.equal(call('/').out.redirect, 'login.html');
+  assert.equal(call('/login.html').out.next, true);
+  assert.equal(call('/auth/login').out.next, true);
+  const ok = call('/api/queue', { user: { email: 'ana@think4ever.com', name: 'Ana' } });
+  assert.deepEqual(ok.req.user, { email: 'ana@think4ever.com', name: 'Ana' });
+  assert.equal(settings(process.env).requireDistinctApprover, true);
+  // Con tres de cuatro sigue sin login.
+  delete process.env.AZURE_CLIENT_SECRET;
+  assert.equal(authMode(), 'open');
+}));
+
+test('acceso: prefijo público desde AUTH_REDIRECT_URI o BASE_PATH', () => {
+  withEnv(MS, () => assert.equal(publicPrefix(), '/project-abc/312'));
+  withEnv({ BASE_PATH: '/run/312/' }, () => assert.equal(publicPrefix(), '/run/312'));
+});
+
+test('acceso: redirecciones relativas según la profundidad', () => {
+  assert.equal(toRoot('/'), '');
+  assert.equal(toRoot('/auth/callback'), '../');
+  assert.equal(toRoot('/auth/microsoft/callback'), '../../');
+});
+
+test('acceso: reglas del token (tenant, invitado, dominio)', () => {
+  const T = MS.AZURE_TENANT_ID;
+  const base = { tid: T, oid: 'o1', email: 'Ana@Think4Ever.com', name: 'Ana' };
+  assert.equal(checkClaims(base, T, 'think4ever.com').email, 'ana@think4ever.com');
+  assert.equal(checkClaims({ ...base, tid: 'otro' }, T, 'think4ever.com').reason, 'tenant');
+  assert.equal(checkClaims({ ...base, idp: 'https://sts.windows.net/otro-tenant/' }, T, 'think4ever.com').reason, 'guest');
+  assert.equal(checkClaims({ ...base, idp: `https://sts.windows.net/${T}/` }, T, 'think4ever.com').email, 'ana@think4ever.com');
+  assert.equal(checkClaims({ ...base, email: 'ana@gmail.com' }, T, 'think4ever.com').reason, 'domain');
+  assert.equal(checkClaims({ ...base, oid: '' }, T, 'think4ever.com').reason, 'token');
 });
 
 test('esquema: incluye users y sessions como el tablero', () => {
