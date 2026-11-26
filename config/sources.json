@@ -1,5 +1,5 @@
 {
-  "_nota": "Lista inicial. POR CONFIRMAR con Research: sitios y etiquetas de Stack Exchange (reemplaza a Reddit, sin aprobación de su API, 2026-11-13). Se edita aquí, sin tocar código.",
+  "_nota": "Lista inicial. POR CONFIRMAR con Research: sitios y etiquetas de Stack Exchange, consultas de Bluesky, foros Discourse y etiquetas de DEV.to (2026-11-26). Se edita aquí, sin tocar código. Quitar la sección de una fuente la apaga.",
   "stackexchange": {
     "sites": {
       "stackoverflow": {
@@ -61,6 +61,59 @@
       "keep architecture docs in sync"
     ],
     "repos": []
+  },
+  "bluesky": {
+    "queries": [
+      "claude code context",
+      "cursor loses context",
+      "vibe coding production",
+      "AI generated code security",
+      "MCP server",
+      "spec driven development",
+      "código generado por IA",
+      "vibe coding"
+    ],
+    "skip_replies": false,
+    "no_self_promo": []
+  },
+  "discourse": {
+    "forums": {
+      "forum.cursor.com": {},
+      "community.openai.com": {},
+      "discuss.huggingface.co": {
+        "queries": [
+          "AI generated code production",
+          "MCP server",
+          "coding agent context"
+        ]
+      }
+    },
+    "queries": [
+      "context",
+      "production ready",
+      "security review",
+      "MCP",
+      "documentation"
+    ],
+    "max_details_per_forum": 20,
+    "no_self_promo": [
+      "forum.cursor.com",
+      "community.openai.com",
+      "discuss.huggingface.co"
+    ]
+  },
+  "devto": {
+    "tags": [
+      "claudecode",
+      "cursor",
+      "mcp",
+      "vibecoding",
+      "aicoding",
+      "discuss",
+      "help"
+    ],
+    "max_details": 40,
+    "no_self_promo": []
   },
   "prefilter": {
     "min_score": 5,

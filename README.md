@@ -1,17 +1,15 @@
 # early_builders_outreach_agent
 
-Es el agente de escucha. Busca a diario en Stack Exchange (Stack Overflow, es.stackoverflow y Software Engineering), Hacker News y GitHub Discussions hilos donde alguien pregunta por algo que Think4Ever resuelve, redacta la respuesta y la deja en cola. Publica una persona. Sirve de insumo para las tasks de comunidades y de contenido.
-
-> **2026-11-13:** Reddit no aprobó el acceso a su API. Stack Exchange la reemplaza como fuente; el código de Reddit queda en el historial de Git (commit `4e586f4`) por si se aprueba más adelante.
+Es el agente de escucha. Busca a diario en Stack Exchange (Stack Overflow, es.stackoverflow y Software Engineering), Hacker News, GitHub Discussions, Bluesky, foros Discourse (Cursor, OpenAI, Hugging Face) y DEV.to hilos donde alguien pregunta por algo que Think4Ever resuelve, redacta la respuesta y la deja en cola. Publica una persona. Sirve de insumo para las tasks de comunidades y de contenido.
 
 - **Task del Hub:** #212, escucha de comunidades (ver `02-estrategia/plan-alcance-comunidades-developer-network.md` en la KB).
-- **Alimenta:** #229 (Reddit) y #231 (contenido técnico), con el reporte semanal.
+- **Alimenta:** #229 (comunidades) y #231 (contenido técnico), con el reporte semanal.
 - **Regla de automatización (plan de alcance, 2026-11-05):** se automatiza encontrar, priorizar, redactar y medir. Publicar lo hace una persona desde su propia cuenta, con tope diario. No se usan cuentas falsas, votos ni datos comprados.
 
 ## Cómo funciona
 
 ```
-Stack Exchange · HN · GitHub  →  filtro previo (sin costo)  →  Claude: ¿es relevante? + borrador  →  revisión automática
+SE · HN · GitHub · Bluesky · Discourse · DEV  →  filtro previo (sin costo)  →  Claude: ¿es relevante? + borrador  →  revisión automática
                                                                                                    ↓
                          reporte semanal  ←  publicado (URL)  ←  persona publica  ←  aprobado  ←  cola
 ```
@@ -20,6 +18,9 @@ Stack Exchange · HN · GitHub  →  filtro previo (sin costo)  →  Claude: ¿e
    - **Stack Exchange:** preguntas nuevas por etiqueta y por frase en cada sitio configurado, por la API pública 2.3. Omite las preguntas cerradas o bloqueadas. Solo lectura.
    - **Hacker News:** historias y comentarios, por la API pública de Algolia.
    - **GitHub Discussions:** búsqueda por GraphQL. Omite las discusiones ya respondidas o cerradas.
+   - **Bluesky:** publicaciones recientes por consulta (`app.bsky.feed.searchPosts`). Con `BLUESKY_HANDLE` y `BLUESKY_APP_PASSWORD` busca con sesión; sin ellas intenta la API pública, que puede rechazar la búsqueda. La revisión automática bloquea borradores de más de 300 caracteres (límite de Bluesky).
+   - **Foros Discourse:** temas nuevos y abiertos por consulta en cada foro configurado (`/search.json`, sin credenciales), con el primer mensaje completo. Omite los cerrados o archivados.
+   - **DEV.to:** artículos recientes por etiqueta (API pública de Forem), con el cuerpo completo. La respuesta es un comentario al artículo.
 2. **Filtro previo** por temas y señales de pregunta, en español y en inglés (`config/sources.json`). Decide qué pasa a Claude y controla el costo (`MAX_LLM_PER_RUN`).
 3. **Claude (Opus 5.5)** decide si el hilo es relevante y le asigna puntaje, tema y persona (p01 a p13). Redacta la respuesta en el idioma del hilo, anota riesgos y propone una idea de contenido. Las instrucciones están en `lib/brief.js` y salen solo de la KB.
 4. **Revisión automática** (`lib/lint.js`) con las reglas de la KB. Los errores bloquean la aprobación:
@@ -38,9 +39,9 @@ Stack Exchange · HN · GitHub  →  filtro previo (sin costo)  →  Claude: ¿e
 
 ## Enlaces y UTM
 
-- **Arranque sin enlaces** (`LINKS_ENABLED=0`): 2 a 3 semanas sin enlaces al inicio (decisión del 2026-10-16, tomada para Reddit; se mantiene para las demás fuentes).
-- **Con enlaces activos:** un solo enlace al destino `LINK_DESTINATION`, con `utm_source` igual a `stackexchange`, `hn` o `github`, `utm_medium=community`, `utm_campaign=developer_network_co_202611` y `utm_content` igual a la comunidad (minúsculas y guion bajo).
-- **Por confirmar:** `stackexchange` y `github` como `utm_source` en el Diccionario del plan de UTM. El plan de alcance lista `reddit` y `hn`, pero no estos dos.
+- **Arranque sin enlaces** (`LINKS_ENABLED=0`): 2 a 3 semanas sin enlaces al inicio (decisión del 2026-10-16; aplica a todas las fuentes).
+- **Con enlaces activos:** un solo enlace al destino `LINK_DESTINATION`, con `utm_source` igual al nombre de la fuente (`stackexchange`, `hn`, `github`, `bluesky`, `discourse` o `devto`), `utm_medium=community`, `utm_campaign=developer_network_co_202611` y `utm_content` igual a la comunidad (minúsculas y guion bajo: el sitio, el repo, el dominio del foro o la etiqueta de DEV).
+- **Por confirmar:** `stackexchange`, `github`, `bluesky`, `discourse` y `devto` como `utm_source` en el Diccionario del plan de UTM. El plan de alcance solo lista `hn`.
 
 ## Puesta en marcha
 
@@ -68,6 +69,7 @@ Las variables están en `.env.example`, con los mismos nombres que el tablero do
 | `ANTHROPIC_API_KEY` | Clasificar y redactar. Solo se usa Anthropic: la dirección de la API va fija en el código (se ignora `ANTHROPIC_BASE_URL`) y `ANTHROPIC_MODEL` solo acepta modelos Claude |
 | `STACKEXCHANGE_KEY` | Opcional. Clave de app de stackapps.com (registro inmediato, sin revisión): sube la cuota de 300 a 10.000 consultas al día |
 | `GITHUB_TOKEN` | Token *fine-grained* con "Public repositories (read-only)" |
+| `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD` | Opcionales (recomendadas). Cuenta de Bluesky y una *contraseña de app* (Ajustes → Privacidad y seguridad → Contraseñas de app), nunca la contraseña de la cuenta. Solo se envían a `bsky.social` |
 
 ### Acceso
 
@@ -83,8 +85,8 @@ Las variables están en `.env.example`, con los mismos nombres que el tablero do
 
 `config/sources.json`:
 
-- sitios de Stack Exchange con sus etiquetas y frases, consultas de HN y de GitHub, y repos específicos;
-- comunidades donde no se menciona la marca (`no_self_promo`); ahí la respuesta es solo ayuda. Por defecto están todos los sitios de Stack Exchange, cuyas reglas no admiten respuestas promocionales;
+- sitios de Stack Exchange con sus etiquetas y frases, consultas de HN, GitHub y Bluesky, repos específicos, foros Discourse (dominio y, si se quiere, consultas propias) y etiquetas de DEV.to. Quitar la sección de una fuente la apaga;
+- comunidades donde no se menciona la marca (`no_self_promo`); ahí la respuesta es solo ayuda. Por defecto están todos los sitios de Stack Exchange y todos los foros Discourse, cuyas reglas no admiten respuestas promocionales;
 - temas, pesos, señales de pregunta, exclusiones y puntaje mínimo del filtro.
 
 ## Interfaz
@@ -104,14 +106,14 @@ Usa el mismo sistema de diseño del tablero LATAM Growth (`latam_growth/public/c
 
 ## Datos
 
-- Se guarda la URL, el título y un extracto del hilo público. **No se guarda el autor** ni ningún dato personal.
+- Se guarda la URL, el título y un extracto del hilo público. **No se guarda el autor** ni ningún dato personal. En Bluesky y DEV.to la URL pública del hilo incluye la cuenta (el DID en Bluesky, el usuario en DEV.to); no se guarda aparte.
 - Lo que el filtro descarta no se guarda.
 - Tablas: `threads` (hilos y borradores), `thread_events` (registro de acciones) y `scan_runs` (corridas).
 
 ## Pendientes
 
-- **Stack Exchange:** confirmar con Research los sitios y etiquetas de `config/sources.json`.
-- **Credenciales:** token de GitHub, clave opcional de Stack Exchange, clave de Anthropic y app de OAuth de Microsoft para volver a pedir login.
+- **Fuentes:** confirmar con Research los sitios y etiquetas de Stack Exchange, las consultas de Bluesky, los foros Discourse y las etiquetas de DEV.to de `config/sources.json`.
+- **Credenciales:** token de GitHub, clave opcional de Stack Exchange, cuenta y contraseña de app de Bluesky, clave de Anthropic y app de OAuth de Microsoft para volver a pedir login.
 - **Dirección:** respuesta oficial sobre dónde quedan el código y los datos del usuario.
-- **Equipo web:** `stackexchange` y `github` como `utm_source` en el Diccionario.
+- **Equipo web:** `stackexchange`, `github`, `bluesky`, `discourse` y `devto` como `utm_source` en el Diccionario.
 - **Publicidad:** fecha en que se pasa a fase con enlaces (`LINKS_ENABLED=1`).

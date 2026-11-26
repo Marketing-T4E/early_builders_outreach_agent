@@ -18,7 +18,6 @@ test('URL publicada: solo https del sitio del hilo', () => {
     ['stackexchange', 'https://evilstackoverflow.com/a/1'],
     ['stackexchange', 'https://stackoverflow.com.evil.io/a/1'],
     ['stackexchange', 'https://user:pw@stackoverflow.com/a/1'],
-    ['reddit', 'https://www.reddit.com/r/x'],
     ['github', 'https://gist.github.com/x'],
     ['hn', 'https://news.ycombinator.com.evil.io/item?id=1'],
     ['hn', 'no es una url'],

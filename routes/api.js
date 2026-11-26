@@ -45,7 +45,7 @@ router.get('/api/me', wrap(async (req, res) => {
 
 router.get('/api/queue', wrap(async (req, res) => {
   const status = store.QUEUE_STATUSES.includes(req.query.status) ? req.query.status : 'en_cola';
-  const source = ['stackexchange', 'hn', 'github'].includes(req.query.source) ? req.query.source : null;
+  const source = ['stackexchange', 'hn', 'github', 'bluesky', 'discourse', 'devto'].includes(req.query.source) ? req.query.source : null;
   res.json({ items: await store.listQueue({ status, source, limit: req.query.limit }), counts: await store.counts() });
 }));
 
@@ -61,7 +61,7 @@ router.patch('/api/threads/:id', wrap(async (req, res) => {
   const t = await store.getThread(id);
   if (!t) return res.status(404).json({ error: 'No existe' });
   const cfg = settings();
-  const lint = lintReply(reply, { linksEnabled: cfg.linksEnabled, linkUrl: t.link_url });
+  const lint = lintReply(reply, { linksEnabled: cfg.linksEnabled, linkUrl: t.link_url, source: t.source });
   await store.editReply(id, reply, req.user.email, lint);
   res.json(await store.getThread(id));
 }));

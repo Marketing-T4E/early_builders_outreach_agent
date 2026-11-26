@@ -20,6 +20,7 @@ console.warn('AVISO: el servicio está SIN LOGIN (fase de QA): cualquiera con el
 const OPTIONAL = {
   'redacción con Claude': ['ANTHROPIC_API_KEY'],
   'fuente GitHub': ['GITHUB_TOKEN'],
+  'fuente Bluesky (búsqueda con sesión)': ['BLUESKY_HANDLE', 'BLUESKY_APP_PASSWORD'],
 };
 for (const [what, names] of Object.entries(OPTIONAL)) {
   const missing = names.filter((n) => !String(process.env[n] || '').trim());

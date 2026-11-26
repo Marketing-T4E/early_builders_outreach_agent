@@ -13,7 +13,15 @@
     error: { title: 'Errores', sub: 'Hilos que fallaron al clasificar o redactar. El motivo está en el detalle.', empty: 'Sin errores.' },
   };
   const STATUS_PILL = { en_cola: ['info', 'En cola'], aprobado: ['success', 'Aprobado'], publicado: ['success', 'Publicado'], descartado: ['neutral', 'Descartado'], no_relevante: ['neutral', 'No relevante'], error: ['error', 'Error'], pendiente: ['warning', 'Pendiente'] };
-  const POSTED_HOSTS = { stackexchange: /(^|\.)(stackoverflow|stackexchange)\.com$/, hn: /^news\.ycombinator\.com$/, github: /^github\.com$/ };
+  const POSTED_HOSTS = {
+    stackexchange: /(^|\.)(stackoverflow|stackexchange)\.com$/, hn: /^news\.ycombinator\.com$/, github: /^github\.com$/,
+    bluesky: /^bsky\.app$/, devto: /^dev\.to$/,
+  };
+  // Discourse: el mismo foro del hilo.
+  const hostOk = (t, host) => {
+    if (t.source === 'discourse') { try { return new URL(t.url).hostname === host; } catch (err) { return false; } }
+    return Boolean(POSTED_HOSTS[t.source] && POSTED_HOSTS[t.source].test(host));
+  };
   const ACTIONS = { redactado: 'El agente redactó el borrador', editado: 'editó el borrador', aprobado: 'aprobó', publicado: 'registró la publicación', descartado: 'descartó', error: 'error del agente' };
 
   const Q = { status: 'en_cola', items: null, sel: null, detail: null, detailLoading: false, error: '', draft: null };
@@ -207,7 +215,7 @@
           validate: (v) => {
             let u; try { u = new URL(v); } catch (err) { return 'La URL no es válida.'; }
             if (u.protocol !== 'https:') return 'La URL debe empezar por https://';
-            if (!POSTED_HOSTS[t.source].test(u.hostname)) return `La URL debe ser de ${U.SRC[t.source]}.`;
+            if (!hostOk(t, u.hostname)) return `La URL debe ser de ${t.source === 'discourse' ? t.community : U.SRC[t.source]}.`;
             return '';
           },
         });
